@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 mod ast;
+mod eval;
 mod lexer;
 mod parser;
 
@@ -16,4 +17,10 @@ fn main() {
     println!("{}", term);
 
     ast::pretty_print_unicode(&term);
+
+    let reduced = eval::reduce(&term);
+
+    println!("reduced:");
+    println!("{}", reduced);
+    ast::pretty_print_unicode(&reduced);
 }
