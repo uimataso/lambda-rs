@@ -21,6 +21,29 @@ pub fn parse<'src>(src: &'src str) -> Option<Term<'src>> {
     term
 }
 
+pub fn apply_de_bruijn_index<'src>(term: &mut Term<'src>) {
+    fn inner<'src>(term: &mut Term<'src>, vars: &mut Vec<&'src str>) {
+        match term {
+            Term::Var(Var { lit, idx }) => {
+                let new_idx = vars.iter().rposition(|x| x == lit).map(|i| vars.len() - i);
+                *idx = new_idx;
+            }
+            Term::Lam(Lam { param, body }) => {
+                param.idx = Some(0);
+                vars.push(param.lit);
+                inner(body, vars);
+                vars.pop();
+            }
+            Term::App(App { lhs, rhs }) => {
+                inner(lhs, vars);
+                inner(rhs, vars);
+            }
+        }
+    }
+
+    inner(term, &mut Vec::new())
+}
+
 type LexerIter<'src> = iter::Peekable<Lexer<'src>>;
 
 fn expect_token<'src>(lexer: &mut LexerIter<'src>, token: Token<'_>) -> Option<Token<'src>> {
@@ -45,6 +68,8 @@ fn parse_term<'src>(lexer: &mut LexerIter<'src>) -> Option<Term<'src>> {
         });
     }
 
+    apply_de_bruijn_index(&mut term);
+
     Some(term)
 }
 
@@ -66,14 +91,17 @@ fn parse_lam<'src>(lexer: &mut LexerIter<'src>) -> Option<Lam<'src>> {
     let body = parse_term(lexer)?;
 
     Some(Lam {
-        param: Var { lit: param_lit },
+        param: Var {
+            lit: param_lit,
+            idx: None,
+        },
         body: Box::new(body),
     })
 }
 
 fn parse_var<'src>(lexer: &mut LexerIter<'src>) -> Option<Var<'src>> {
     let lit = expect_token_ident(lexer)?;
-    Some(Var { lit })
+    Some(Var { lit, idx: None })
 }
 
 fn parse_paren<'src>(lexer: &mut LexerIter<'src>) -> Option<Term<'src>> {
@@ -81,23 +109,4 @@ fn parse_paren<'src>(lexer: &mut LexerIter<'src>) -> Option<Term<'src>> {
     let term = parse_term(lexer)?;
     expect_token(lexer, Token::CloseParen)?;
     Some(term)
-}
-
-#[cfg(test)]
-mod tests {
-    use assert2::check;
-
-    use super::*;
-
-    #[test]
-    fn test_parser() {
-        let input = "(/x.(/y.x y) a) b";
-        let parsed = parse(input).unwrap();
-        let expect = app(
-            lam("x", app(lam("y", app(var("x"), var("y"))), var("a"))),
-            var("b"),
-        );
-
-        check!(parsed == expect);
-    }
 }

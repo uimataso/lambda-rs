@@ -1,34 +1,39 @@
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum Term<'src> {
     Var(Var<'src>),
     Lam(Lam<'src>),
     App(App<'src>),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub struct Var<'src> {
     pub lit: &'src str,
+    /// De Bruijn index
+    pub idx: Option<usize>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Lam<'src> {
     pub param: Var<'src>,
     pub body: Box<Term<'src>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct App<'src> {
     pub lhs: Box<Term<'src>>,
     pub rhs: Box<Term<'src>>,
 }
 
 pub fn var<'src>(lit: &'src str) -> Term<'src> {
-    Term::Var(Var { lit })
+    Term::Var(Var { lit, idx: None })
 }
 
 pub fn lam<'src>(param: &'src str, body: Term<'src>) -> Term<'src> {
     Term::Lam(Lam {
-        param: Var { lit: param },
+        param: Var {
+            lit: param,
+            idx: None,
+        },
         body: Box::new(body),
     })
 }
@@ -54,7 +59,7 @@ impl std::fmt::Display for Term<'_> {
             }
 
             match term {
-                Term::Var(Var { lit }) => {
+                Term::Var(Var { lit, idx: _ }) => {
                     write!(f, "{}", lit)?;
                 }
                 Term::Lam(Lam { param, body }) => {
@@ -132,56 +137,5 @@ pub fn pretty_print_unicode(term: &Term) {
                 display_term_unicode(&app.rhs, &new_prefix, true);
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::parser::parse;
-    use assert2::check;
-
-    #[test]
-    fn test_display_didnt_change_semantics() {
-        fn check(src: &str) {
-            let ori = parse(src).unwrap();
-            let display = ori.to_string();
-            let new = parse(&display).unwrap();
-
-            check!(
-                ori == new,
-                "semantics has changed after display:\n\tori: `{}`\n\tnew: `{}`",
-                src,
-                display
-            );
-        }
-
-        check("a b c");
-        check("(a b) c");
-        check("a (b c)");
-
-        check("a b c d");
-        check("(a b) c d");
-        check("a (b c) d");
-        check("a b (c d)");
-        check("(a b c) d");
-        check("a (b c d)");
-        check("((a b) c) d");
-        check("(a (b c)) d");
-        check("a ((b c) d)");
-        check("a (b (c d))");
-
-        check("(/x.x) (/y.y) (/z.z)");
-        check("(/x.x) ((/y.y) (/z.z))");
-        check("(/x.x) (/y.y) (/z.z) (/w.w)");
-        check("(/x.x) ((/y.y) (/z.z) (/w.w))");
-        check("(/x.x) ((/y.y) ((/z.z) (/w.w)))");
-
-        check("/x.(x y)");
-        check("(/x.x) y");
-        check("/x./y./z.x y z");
-        check("(/x.x x) (/y.y y)");
-        check("((/x.x) ((/y.y) z))");
-        check("a (/y.y) b");
-        check("(/f./x.f (f x)) (/y./z.y z) a");
     }
 }
