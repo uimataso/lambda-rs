@@ -59,18 +59,16 @@ impl std::fmt::Display for Term<'_> {
             }
 
             match term {
-                Term::Var(Var { lit, idx: _ }) => {
-                    write!(f, "{}", lit)?;
-                }
+                Term::Var(Var { lit, idx }) => match idx {
+                    Some(i) => write!(f, "{}{}", lit, subscript_number(*i))?,
+                    None => write!(f, "{}⁺", lit)?,
+                },
                 Term::Lam(Lam { param, body }) => {
                     write!(f, "λ{}.", param.lit)?;
                     inner(body, f, false)?;
                 }
                 Term::App(App { lhs, rhs }) => {
                     let lhs_need_paren = matches!(lhs.as_ref(), Term::Lam(_));
-                    // TODO: We don't need to paren the lam if it is the last term. Currently,
-                    // `(λx.x) λy.y` will be displayed as `(λx.x) (λy.y)` but the last paren is
-                    // unnecessary. But maybe this will be more readable?
                     let rhs_need_paren = matches!(rhs.as_ref(), Term::Lam(_) | Term::App(_));
 
                     inner(lhs, f, lhs_need_paren)?;
@@ -86,6 +84,24 @@ impl std::fmt::Display for Term<'_> {
             Ok(())
         }
     }
+}
+
+fn subscript_number(x: usize) -> String {
+    const CHARS: [char; 10] = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+
+    if x == 0 {
+        return CHARS[0].into();
+    }
+
+    let mut ret = Vec::new();
+    let mut x = x;
+    while x > 0 {
+        let i = x % 10;
+        x /= 10;
+        ret.push(CHARS[i]);
+    }
+
+    ret.into_iter().rev().collect()
 }
 
 pub fn pretty_print_indent(term: &Term) {

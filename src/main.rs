@@ -19,9 +19,9 @@ fn main() {
 
     ast::pretty_print_unicode(&term);
 
-    // let reduced = eval::reduce(&term);
-    //
-    // println!("reduced:");
-    // println!("{}", reduced);
-    // ast::pretty_print_unicode(&reduced);
+    let reduced = eval::reduce(&term);
+
+    println!("=>");
+    println!("{}", reduced);
+    ast::pretty_print_unicode(&reduced);
 }
